@@ -1,0 +1,28 @@
+name: 放上语音包
+on:
+  push:
+    branches: [langdu-bao]
+permissions:
+  contents: write
+concurrency: langdu
+jobs:
+  fang:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          set -e
+          for f in $(ls *.bin.00); do b=${f%.00}; cat "$b".?? > "$b"; done
+          python3 - <<'P'
+          import json, hashlib
+          for p in json.load(open('mulu.json'))['packs'].values():
+              b = open(p['file'], 'rb').read(); assert len(b) == p['size'] and hashlib.sha256(b).hexdigest() == p['sha'], p['file']
+          P
+          gh release view langdu > /dev/null 2>&1 || gh release create langdu --title "朗读语音包" --notes "千江月 app 的朗读语音，在 app 里下载。" --latest=false
+          gh release edit langdu --notes-file shuoming.md
+          gh release upload langdu *.bin --clobber
+          gh release upload langdu mulu.json --clobber
+          for n in $(gh release view langdu --json assets --jq '.assets[].name'); do [ -e "$n" ] || gh release delete-asset langdu "$n" -y; done
